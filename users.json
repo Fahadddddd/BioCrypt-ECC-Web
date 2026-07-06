@@ -1,1 +1,22 @@
-{}
+{
+    "zahid": {
+        "master_hash": "40961c9f1c7b2b0f9916a920412f20588a07f243d2ece5c28267a4d5e72ad64a",
+        "public_key": "keys/zahid_public.pem",
+        "private_key": "keys/zahid_private.bin"
+    },
+    "fahad": {
+        "master_hash": "818d706e29d7a6fe929b1e085df5720bb7a113985aa6ccdfaadd0a396d1dc765",
+        "public_key": "keys/fahad_public.pem",
+        "private_key": "keys/fahad_private.bin"
+    },
+    "athar": {
+        "master_hash": "fc4fbe470200eaa73de6c6f393a1b305a3040e6e9c41037362328babcecc7568",
+        "public_key": "keys/athar_public.pem",
+        "private_key": "keys/athar_private.bin"
+    },
+    "moshahid": {
+        "master_hash": "bca7c68d41bc7047daa5c662748f829f7a001192961213f65adc5a400eb71e90",
+        "public_key": "keys/moshahid_public.pem",
+        "private_key": "keys/moshahid_private.bin"
+    }
+}
