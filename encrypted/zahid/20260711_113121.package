@@ -1,0 +1,11 @@
+{
+    "type": "message",
+    "sender": "fahad",
+    "receiver": "zahid",
+    "timestamp": "2026-07-11 11:31:21",
+    "ciphertext": "LY6WNpbTc5AE3gG8w98fA5bNY7l/2qSkVQnPUNc+wJ/TXg0zE6E7tRUspRc20w8=",
+    "nonce": "8MzttBNC9oDGq+QJ",
+    "wrapped_session": "nplm+g8szWvwpdyL4HqVZ0n9tR30Mq0PvdYw0t9dZCb05kryE/VxN9kQLZ3RQuS3",
+    "wrap_nonce": "EczU5/9rPZW1O1gV",
+    "ephemeral_public": "BKXMslRDXiXVCYIuEW5Ju/HsJ1JTi/qoBHa8p1eaxPBGcuuCqu0ILlVjg2H7Xi6WAyw2jXbJiHEiDGKE0I0HtQI="
+}

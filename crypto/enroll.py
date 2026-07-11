@@ -1,175 +1,152 @@
-import sys
 import os
-
-sys.path.append(
-    os.path.dirname(__file__)
-)
-
+import sys
 import json
 import hashlib
 
+from .read_fingerprint import get_fingerprint_template
+from .config import KEYS_DIR
+from .storage import UserStorage
+from .crypto_utils import (
+    derive_biometric_key,
+    generate_ecc_keypair,
+    encrypt_private_key,
+    save_public_key
+)
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from cryptography.hazmat.primitives import hashes
+# ---------------------------------------
+# DATABASE INITIALIZATION
+# ---------------------------------------
 
-from read_fingerprint import get_fingerprint_template
+from .config import USERS_DB
+if not USERS_DB.exists():
 
-# -----------------------------
-# Load database
-# -----------------------------
+    with open(USERS_DB,"w") as f:
 
-if not os.path.exists("users.json"):
+        json.dump({},f)
 
-    with open("users.json", "w") as f:
+    with open(USERS_DB,"w") as f:
         json.dump({}, f)
 
-with open("users.json", "r") as f:
+with open(USERS_DB,"r") as f:
     users = json.load(f)
 
 os.makedirs("keys", exist_ok=True)
 
-# -----------------------------
-# USERNAME
-# -----------------------------
 
-if len(sys.argv) > 1:
+# ---------------------------------------
+# ENROLL FUNCTION
+# ---------------------------------------
 
-    username = sys.argv[1]
+def enroll_user(username):
 
-else:
+    global users
 
-    username = input("Enter username: ")
+    # -----------------------------
+    # Username Check
+    # -----------------------------
 
-# -----------------------------
-# USERNAME CHECK
-# -----------------------------
+    if UserStorage.user_exists(username):
 
-if username in users:
+        return False, "Username already exists!"
 
-    print("\nUsername already exists!")
+    # -----------------------------
+    # Fingerprint Scan
+    # -----------------------------
 
-    exit()
+    print("\nScan fingerprint for enrollment...")
 
-# -----------------------------
-# FINGERPRINT
-# -----------------------------
+    template = get_fingerprint_template()
 
-print("\nScan fingerprint for enrollment...")
+    fingerprint_hash = hashlib.sha256(
+        template
+    ).hexdigest()
 
-template = get_fingerprint_template()
+    # -----------------------------
+    # Biometric Unlock Key
+    # -----------------------------
 
-fingerprint_hash = hashlib.sha256(
-    template
-).hexdigest()
-# template_hex = template.hex()
+    biometric_key = derive_biometric_key(
+        fingerprint_hash
+    )
 
-# # -----------------------------
-# # SIMILARITY CHECK
-# # -----------------------------
+    # -----------------------------
+    # ECC Key Pair
+    # -----------------------------
 
-# for user, data in users.items():
+    private_key, public_key = generate_ecc_keypair()
 
-#     old_template = data["template"]
+    # -----------------------------
+    # File Paths
+    # -----------------------------
 
-#     similarity = SequenceMatcher(
-#         None,
-#         old_template,
-#         template_hex
-#     ).ratio()
+    private_path = KEYS_DIR / f"{username}_private.bin"
 
-#     print(
-#         f"Similarity with {user}:",
-#         round(similarity, 2)
-#     )
+    public_path = KEYS_DIR / f"{username}_public.pem"
 
-#     if similarity > 0.85:
 
-#         print("\nFingerprint already enrolled!")
+    # -----------------------------
+    # Encrypt Private Key
+    # -----------------------------
 
-#         exit()
+    encrypt_private_key(
 
-# -----------------------------
-# HKDF
-# -----------------------------
+        private_key,
 
-hkdf = HKDF(
-    algorithm=hashes.SHA256(),
-    length=32,
-    salt=b"biometric_salt",
-    info=b"fingerprint_unlock",
-)
+        biometric_key,
 
-biometric_key = hkdf.derive(
-    fingerprint_hash.encode()
-)
+        private_path
 
-# -----------------------------
-# ECC KEYS
-# -----------------------------
+    )
 
-private_key = ec.generate_private_key(
-    ec.SECP256R1()
-)
+    # -----------------------------
+    # Save Public Key
+    # -----------------------------
 
-public_key = private_key.public_key()
+    save_public_key(
 
-private_bytes = private_key.private_bytes(
-    encoding=serialization.Encoding.PEM,
-    format=serialization.PrivateFormat.PKCS8,
-    encryption_algorithm=serialization.NoEncryption()
-)
+        public_key,
 
-# -----------------------------
-# ENCRYPT PRIVATE KEY
-# -----------------------------
+        public_path
 
-nonce = os.urandom(12)
+    )
 
-aes = AESGCM(biometric_key)
+    # -----------------------------
+    # Save User
+    # -----------------------------
 
-encrypted_private = aes.encrypt(
-    nonce,
-    private_bytes,
-    None
-)
+    UserStorage.add_user(
 
-private_path = f"keys/{username}_private.bin"
+        username,
 
-with open(private_path, "wb") as f:
-    f.write(nonce + encrypted_private)
+        {
 
-# -----------------------------
-# SAVE PUBLIC KEY
-# -----------------------------
+            "master_hash": fingerprint_hash,
 
-public_bytes = public_key.public_bytes(
-    encoding=serialization.Encoding.PEM,
-    format=serialization.PublicFormat.SubjectPublicKeyInfo
-)
+            "public_key": str(public_path),
 
-public_path = f"keys/{username}_public.pem"
+            "private_key": str(private_path)
 
-with open(public_path, "wb") as f:
-    f.write(public_bytes)
+        }
 
-# -----------------------------
-# SAVE USER
-# -----------------------------
+    )
 
-users[username] = {
+    return True, "User enrolled successfully!"
 
-    "master_hash": fingerprint_hash,
 
-    "public_key": public_path,
+# ---------------------------------------
+# CLI SUPPORT
+# ---------------------------------------
 
-    "private_key": private_path
-}
+if __name__ == "__main__":
 
-with open("users.json", "w") as f:
+    if len(sys.argv) > 1:
 
-    json.dump(users, f, indent=4)
+        username = sys.argv[1]
 
-print("\nUser enrolled successfully!")
+    else:
+
+        username = input("Enter username: ")
+
+    success, message = enroll_user(username)
+
+    print("\n" + message)
